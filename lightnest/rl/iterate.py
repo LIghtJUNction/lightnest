@@ -32,8 +32,11 @@ def execution_frames(examples, results):
     frames = []
     for i, (example, actual) in enumerate(zip(examples, results, strict=True)):
         base = i * (1 << 24)
+        # Keep legacy observations unchanged; explicit argv0 is visible input.
+        arguments = example.case.args if example.case.argv0 == "/app/program" else {
+            "argv0": example.case.argv0, "args": example.case.args}
         for kind, payload in (("stdin", example.case.stdin),
-                              ("arguments", json.dumps(example.case.args).encode()),
+                              ("arguments", json.dumps(arguments).encode()),
                               ("stdout", bytes.fromhex(actual["stdout"])),
                               ("stderr", bytes.fromhex(actual["stderr"])),
                               ("required_stdout", bytes.fromhex(example.expected["stdout"])),

@@ -8,15 +8,15 @@ PromptToBinaryExecutable's repository contains a `qwen_binary_generator_lora_gen
 
 `tools/evaluate_binary.py` evaluates a complete file using the existing isolated runner, without modifying, repairing, compiling, or attaching a container to it. Its JSON report includes image and suite SHA-256, runner policy hash, ELF parse metadata, and a per-case execution result. It reports the pass fraction and exits nonzero if any case fails. A successful parse alone is not execution success. An `isolation_error` is infrastructure failure, not evidence about generated program behavior.
 
-Create `cases.json` (the byte strings are hexadecimal):
+Create `cases.json` (the byte strings are hexadecimal). Optional `argv0` supplies the program name for multicall binaries such as coreutils; it defaults to `/app/program`. The executable is still mounted at `/app/program`, and `args` contains only the following arguments:
 
 ```json
 {
   "name": "cat-example",
   "cases": [
-    {"input": {"args": [], "stdin": "610a"},
+    {"input": {"argv0": "cat", "args": [], "stdin": "610a"},
      "expected": {"returncode": 0, "stdout": "610a", "stderr": ""}},
-    {"input": {"args": [], "stdin": "6200"},
+    {"input": {"argv0": "cat", "args": [], "stdin": "6200"},
      "expected": {"returncode": 0, "stdout": "6200", "stderr": ""}}
   ]
 }

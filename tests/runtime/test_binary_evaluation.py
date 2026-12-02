@@ -11,15 +11,20 @@ class BinaryEvaluationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             runner = ExecutableRunner(Path(directory))
             suite = {"name": "cat", "cases": [
-                {"input": {"args": [], "stdin": "410a"},
+                {"input": {"argv0": "cat", "args": [], "stdin": "410a"},
                  "expected": {"returncode": 0, "stdout": "410a", "stderr": ""}},
-                {"input": {"args": [], "stdin": "4200"},
+                {"input": {"argv0": "cat", "args": [], "stdin": "4200"},
                  "expected": {"returncode": 0, "stdout": "4200", "stderr": ""}},
             ]}
             good = evaluate(Path('/usr/bin/cat').read_bytes(), suite, runner)
-            self.assertTrue(good['all_passed'])
-            wrong = evaluate(Path('/usr/bin/true').read_bytes(), suite, runner)
+            self.assertTrue(good['all_passed'], good['cases'])
+            # cat and true can share a multicall ELF; use a different image.
+            wrong = evaluate(Path('/usr/bin/gzip').read_bytes(), suite, runner)
+            self.assertNotEqual(wrong['image_sha256'], good['image_sha256'])
             self.assertTrue(wrong['elf']['parsed'])
+            for result in wrong['cases']:
+                self.assertEqual(result['actual']['status'], 'ok', result)
+                self.assertEqual(result['actual']['returncode'], 0, result)
             self.assertEqual(wrong['passed_cases'], 0)
             invalid = evaluate(b'bad', suite, runner)
             self.assertFalse(invalid['elf']['parsed'])

@@ -20,21 +20,27 @@ from lightnest.runtime.artifact import MAX_IMAGE, digest, inspect_elf
 class Case:
     args: tuple[str, ...] = ()
     stdin: bytes = b""
+    argv0: str = "/app/program"
 
     def __post_init__(self):
+        if not isinstance(self.argv0, str) or not 1 <= len(self.argv0) <= 4096 or "\0" in self.argv0:
+            raise ValueError("invalid executable argv0")
         if len(self.args) > 64 or any(not isinstance(a, str) or "\0" in a or len(a) > 4096 for a in self.args):
             raise ValueError("invalid executable argument list")
         if not isinstance(self.stdin, bytes) or len(self.stdin) > 1024 * 1024:
             raise ValueError("stdin exceeds case capacity")
 
     def json(self):
-        return {"args": list(self.args), "stdin": self.stdin.hex()}
+        row = {"args": list(self.args), "stdin": self.stdin.hex()}
+        if self.argv0 != "/app/program":
+            row["argv0"] = self.argv0
+        return row
 
     @classmethod
     def parse(cls, row):
-        if set(row) != {"args", "stdin"}:
+        if set(row) not in ({"args", "stdin"}, {"args", "stdin", "argv0"}):
             raise ValueError("execution receives input only, not expected outputs")
-        return cls(tuple(row["args"]), bytes.fromhex(row["stdin"]))
+        return cls(tuple(row["args"]), bytes.fromhex(row["stdin"]), row.get("argv0", "/app/program"))
 
 
 def _filter(file):
@@ -85,7 +91,7 @@ class ExecutableRunner:
         if not 1 <= len(raw) <= MAX_IMAGE:
             raise ValueError("executable size exceeds capacity")
         image_sha = digest(raw)
-        key = (self.policy, image_sha, tuple(case.args), digest(case.stdin))
+        key = (self.policy, image_sha, case.argv0, tuple(case.args), digest(case.stdin))
         if self.cache_enabled and key in self.cache:
             self.cache_hits += 1
             return dict(self.cache[key], cached=True)
@@ -126,7 +132,7 @@ class ExecutableRunner:
                     "--dir", "/app", "--ro-bind", str(path), "/app/program", "--dir", "/work", "--chdir", "/work",
                     "--clearenv", "--setenv", "PATH", "/usr/bin", "--setenv", "LC_ALL", "C",
                     "--setenv", "LANG", "C", "--setenv", "TZ", "UTC", "--seccomp", str(seccomp.fileno()),
-                    "/app/program", *case.args]
+                    "--argv0", case.argv0, "/app/program", *case.args]
             status = "ok"
             try:
                 process = subprocess.run(args, input=case.stdin, stdout=stdout, stderr=stderr,

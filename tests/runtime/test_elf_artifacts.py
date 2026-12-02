@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from lightnest.runtime.artifact import BytePatch, apply_patches, digest, edit_file, inspect_elf, write_image
 from lightnest.runtime.execute import Case, ExecutableRunner, same_result
+from lightnest.training.corpus import cases_for
 
 
 class ArtifactTests(unittest.TestCase):
@@ -53,6 +54,34 @@ class ArtifactTests(unittest.TestCase):
                 write_image(path, self.raw)
 
 
+class CaseTests(unittest.TestCase):
+    def test_legacy_and_named_input_roundtrip(self):
+        legacy = {"args": ["-n"], "stdin": "4100"}
+        self.assertEqual(Case.parse(legacy), Case(("-n",), b"A\0"))
+        self.assertEqual(Case.parse(legacy).json(), legacy)
+        named = dict(legacy, argv0="cat")
+        self.assertEqual(Case.parse(named).json(), named)
+        self.assertEqual(Case.parse(Case(("-n",), b"A\0", argv0="cat").json()), Case.parse(named))
+        for row in (legacy, named):
+            with self.assertRaises(ValueError):
+                Case.parse(dict(row, expected="answer"))
+
+    def test_argv0_is_a_bounded_nonempty_string_without_nul(self):
+        for value in ("", "bad\0name", "x" * 4097, None, 12, []):
+            with self.subTest(value=repr(value)[:40]):
+                with self.assertRaises(ValueError):
+                    Case(argv0=value)
+                with self.assertRaises(ValueError):
+                    Case.parse({"args": [], "stdin": "", "argv0": value})
+        self.assertEqual(Case(argv0="x" * 4096).argv0, "x" * 4096)
+
+    def test_corpus_keeps_the_program_name_in_each_case(self):
+        cases = cases_for("sort", ())
+        self.assertTrue(cases)
+        self.assertTrue(all(case.argv0 == "sort" for case in cases))
+        self.assertEqual([Case.parse(case.json()) for case in cases], cases)
+
+
 class FullExecutableTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="lightnest-elf-test-")
@@ -60,13 +89,30 @@ class FullExecutableTests(unittest.TestCase):
         self.runner = ExecutableRunner(Path(self.temp.name))
 
     def test_real_sort_and_exact_cache(self):
-        raw = Path("/usr/bin/sort").read_bytes(); case = Case((), b"z\na\na\n")
+        raw = Path("/usr/bin/sort").read_bytes(); case = Case((), b"z\na\na\n", argv0="sort")
         first = self.runner.run(raw, case); repeated = self.runner.run(raw, case)
         self.assertEqual(first["returncode"], 0,
                          f"{first['status']}: {bytes.fromhex(first['stderr']).decode(errors='replace')}")
         self.assertEqual(bytes.fromhex(first["stdout"]), b"a\na\nz\n")
         self.assertTrue(repeated["cached"]); self.assertTrue(same_result(first, repeated))
         self.assertEqual(self.runner.native_calls, 1)
+
+    def test_argv0_changes_execution_and_cache_identity(self):
+        raw = Path("/usr/bin/sh").read_bytes()
+        args = ("-c", 'printf %s "$0"')  # Shell builtin; no subprocess is needed.
+        first_case, second_case = Case(args, argv0="first"), Case(args, argv0="second")
+        first = self.runner.run(raw, first_case)
+        second = self.runner.run(raw, second_case)
+        repeated = self.runner.run(raw, first_case)
+        for result, expected in ((first, b"first"), (second, b"second")):
+            self.assertEqual(result["status"], "ok", result)
+            self.assertEqual(result["returncode"], 0, result)
+            self.assertEqual(bytes.fromhex(result["stdout"]), expected)
+        self.assertFalse(first["cached"])
+        self.assertFalse(second["cached"])
+        self.assertTrue(repeated["cached"])
+        self.assertTrue(same_result(first, repeated))
+        self.assertEqual(self.runner.native_calls, 2)
 
     def test_unmapped_entry_is_rejected_without_starting_a_child(self):
         raw = bytearray(Path("/usr/bin/cut").read_bytes())
@@ -94,8 +140,10 @@ class FullExecutableTests(unittest.TestCase):
     def test_no_private_host_paths_are_mounted(self):
         # /home is deliberately absent from the child filesystem, even though
         # the real host has one. This executes an existing complete ELF.
-        result = self.runner.run(Path("/usr/bin/ls").read_bytes(), Case(("/home",), b""))
+        result = self.runner.run(Path("/usr/bin/ls").read_bytes(), Case(("/home",), b"", argv0="ls"))
+        self.assertEqual(result["status"], "ok", result)
         self.assertNotEqual(result["returncode"], 0)
+        self.assertIn(b"/home", bytes.fromhex(result["stderr"]))
 
     def test_expected_outputs_cannot_enter_runner_input(self):
         with self.assertRaises(ValueError):

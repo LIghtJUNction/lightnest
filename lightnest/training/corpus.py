@@ -70,7 +70,7 @@ def cases_for(name, args, seed=20261024):
         data.append("".join(lines).encode())
     if name == "jq":
         data = [json.dumps({"items": [{"value": rng.randrange(-10000, 10000)} for _ in range(i + 1)]}).encode() for i in range(12)]
-    return [Case(tuple(args), value) for value in data]
+    return [Case(tuple(args), value, argv0=name) for value in data]
 
 
 def compile_generation_target(spec):
