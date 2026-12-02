@@ -34,8 +34,8 @@ jobs:
       - name: Install compiler test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc clang lld llvm bubblewrap libseccomp2
-          command -v gcc clang ld.lld llvm-mc bwrap
+          sudo apt-get install -y --no-install-recommends gcc clang lld llvm bubblewrap libseccomp2 gnu-coreutils
+          command -v gcc clang ld.lld llvm-mc bwrap gnusort
       - name: Build the matching compiler and native test daemon
         run: |
           rustup toolchain install 1.100.0 --profile minimal

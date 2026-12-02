@@ -201,6 +201,8 @@ This environment is separate from the CPU lockfile; its CUDA dependencies are no
 
 Use Linux x86-64, Python 3.13 and [uv](https://docs.astral.sh/uv/). Dependencies are locked to PyTorch 2.13.0 CPU on Linux. Native execution additionally requires `bwrap` and libseccomp; training and the full checks require GCC, Clang, LLD, LLVM and the command-line programs used by the corpus. The runner needs working Linux user namespaces.
 
+The process-creation filter also denies new threads. Sorting references require GNU sort with `--parallel=1`; both the corpus and execution tests prefer `gnusort` on `PATH`, falling back to `sort`, which must provide GNU's single-process mode. Ubuntu 26.04 supplies `gnusort` in the co-installable [`gnu-coreutils` package](https://packages.ubuntu.com/resolute-updates/amd64/gnu-coreutils/filelist). The selected ELF runs through the same isolated executor, and incompatible reference programs fail the checks.
+
 ```bash
 uv sync --locked
 uv run --locked python -m lightnest --help

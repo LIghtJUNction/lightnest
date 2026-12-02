@@ -18,7 +18,7 @@ from lightnest.runtime.execute import Case, ExecutableRunner, same_result
 ROOT = Path(__file__).resolve().parents[2]
 PROGRAMS = {
     "base64": (), "wc": ("-c",), "head": ("-n", "3"), "tail": ("-n", "3"),
-    "uniq": (), "cut": ("-d,", "-f2"), "tr": ("a-z", "A-Z"), "sha256sum": (), "sort": (),
+    "uniq": (), "cut": ("-d,", "-f2"), "tr": ("a-z", "A-Z"), "sha256sum": (), "sort": ("--parallel=1",),
     "gzip": ("-n", "-c"), "bzip2": ("-c",), "xz": ("-c", "-T1"),
     "grep": ("-F", "foo"), "zstd": ("-q", "--single-thread", "--no-asyncio", "-c"),
     "sed": ("s/foo/bar/g",), "jq": ("-c", ".items | map(.value) | add"),
@@ -28,6 +28,17 @@ PROGRAMS = {
 }
 VALIDATION = {"grep", "zstd", "dirname", "realpath"}
 TEST = {"sed", "jq", "basename", "od"}
+
+
+def reference_program(name):
+    """Select an installed reference; its real cases still run in the jail."""
+    commands = ("gnusort", "sort") if name == "sort" else (name,)
+    for command in commands:
+        found = shutil.which(command)
+        if found and Path(found).is_file():
+            return Path(found)
+    required = "GNU sort (gnusort or GNU sort on PATH)" if name == "sort" else name
+    raise RuntimeError(f"required real executable missing: {required}")
 
 
 def external(path):
@@ -104,9 +115,7 @@ def prepare(out, *, per_program=128):
     manifest = []; task_splits = {name: [] for name in ("train", "validation", "test")}; counters = Counter()
     rng = random.Random(2026102419)
     for name, args in PROGRAMS.items():
-        source = Path(shutil.which(name) or "")
-        if not source.is_file():
-            raise RuntimeError(f"required real executable missing: {name}")
+        source = reference_program(name)
         raw = source.read_bytes(); info = inspect_elf(raw)
         object_path = out / "objects" / (digest(raw) + ".elf")
         if not object_path.exists(): object_path.write_bytes(raw); object_path.chmod(0o400)
@@ -115,7 +124,8 @@ def prepare(out, *, per_program=128):
         if any(r["status"] != "ok" for r in reference):
             raise RuntimeError(f"clean real executable failed isolation preflight: {name}")
         if name not in ("grep",) and any(r["returncode"] for r in reference):
-            raise RuntimeError(f"clean corpus command failed: {name}")
+            required = " (requires GNU sort with --parallel=1)" if name == "sort" else ""
+            raise RuntimeError(f"clean corpus command failed: {name}{required}")
         try:
             package = subprocess.check_output(["pacman", "-Qoq", str(source)], stderr=subprocess.DEVNULL).decode().strip()
             package_version = subprocess.check_output(["pacman", "-Q", package]).decode().strip()

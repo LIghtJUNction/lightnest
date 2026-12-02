@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from lightnest.runtime.artifact import BytePatch, apply_patches, digest, edit_file, inspect_elf, write_image
 from lightnest.runtime.execute import Case, ExecutableRunner, _execution_path, same_result
-from lightnest.training.corpus import cases_for
+from lightnest.training.corpus import PROGRAMS, cases_for, reference_program
 
 
 class ArtifactTests(unittest.TestCase):
@@ -93,6 +93,31 @@ class CaseTests(unittest.TestCase):
         self.assertTrue(all(case.argv0 == "sort" for case in cases))
         self.assertEqual([Case.parse(case.json()) for case in cases], cases)
 
+    def test_sort_reference_selection_and_serial_cases(self):
+        with tempfile.TemporaryDirectory() as temp:
+            gnu, default = Path(temp) / "gnusort", Path(temp) / "sort"
+            gnu.touch(); default.touch()
+            with patch("lightnest.training.corpus.shutil.which", side_effect={"gnusort": str(gnu), "sort": str(default)}.get):
+                self.assertEqual(reference_program("sort"), gnu)
+            with patch("lightnest.training.corpus.shutil.which", side_effect={"sort": str(default)}.get):
+                self.assertEqual(reference_program("sort"), default)
+            with patch("lightnest.training.corpus.shutil.which", return_value=None):
+                with self.assertRaisesRegex(RuntimeError, "GNU sort"):
+                    reference_program("sort")
+        self.assertEqual(PROGRAMS["sort"], ("--parallel=1",))
+        self.assertTrue(all(case.args == ("--parallel=1",) and case.argv0 == "sort"
+                            for case in cases_for("sort", PROGRAMS["sort"])))
+
+    def test_reference_selection_never_executes_on_the_host(self):
+        with tempfile.TemporaryDirectory() as temp:
+            installed = Path(temp) / "installed"
+            installed.touch()
+            with patch("lightnest.training.corpus.shutil.which", return_value=str(installed)), \
+                    patch("lightnest.training.corpus.subprocess.run", side_effect=AssertionError("host execution")), \
+                    patch("lightnest.training.corpus.subprocess.check_output", side_effect=AssertionError("host execution")):
+                self.assertEqual(reference_program("sort"), installed)
+                self.assertEqual(reference_program("cat"), installed)
+
 
 class FullExecutableTests(unittest.TestCase):
     def setUp(self):
@@ -101,7 +126,8 @@ class FullExecutableTests(unittest.TestCase):
         self.runner = ExecutableRunner(Path(self.temp.name))
 
     def test_real_sort_and_exact_cache(self):
-        raw = Path("/usr/bin/sort").read_bytes(); case = Case((), b"z\na\na\n", argv0="sort")
+        raw = reference_program("sort").read_bytes()
+        case = Case(PROGRAMS["sort"], b"z\na\na\n", argv0="sort")
         first = self.runner.run(raw, case); repeated = self.runner.run(raw, case)
         self.assertEqual(first["returncode"], 0,
                          f"{first['status']}: {bytes.fromhex(first['stderr']).decode(errors='replace')}")

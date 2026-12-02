@@ -3,6 +3,12 @@
 以下复现实验使用锁定的 CPU 环境；生成器训练默认选择 CUDA，因此示例显式使用 `--device cpu`。CUDA 环境的安装和设备说明见 [README](../README.md#gpu-generator-training)。所有命令通过 `uv run --locked` 使用锁定环境。Linux 原生执行需要 bubblewrap、
 libseccomp；构建生成训练标签需要 GNU as / ld。数据必须放在仓库外的新目录。
 
+排序参考程序要求 GNU sort，以 `--parallel=1` 运行。语料和执行测试共用选择规则：优先使用
+`PATH` 中的 `gnusort`，否则 `sort` 必须提供 GNU 的单进程模式。Ubuntu 26.04 可安装
+`gnu-coreutils` 包来提供 `gnusort`。所有参考样例仍由原隔离执行器运行，创建线程和子进程
+继续被拒绝；不兼容的程序会使参考检查失败。清单记录实际选中程序的路径、ELF SHA256、
+包信息及包含 `--parallel=1` 的输入，现有执行计数直接覆盖这些真实样例，没有额外选择探针。
+
 ```bash
 OUT=/path/outside/checkout/rgb-run
 uv run --locked python -m lightnest prepare --out "$OUT" --per-program 128
