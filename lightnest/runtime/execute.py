@@ -121,7 +121,7 @@ class ExecutableRunner:
         with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr, tempfile.TemporaryFile() as seccomp:
             _filter(seccomp)
             args = ["bwrap", "--unshare-all", "--new-session", "--die-with-parent", "--cap-drop", "ALL",
-                    "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib", "/lib64",
+                    "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
                     "--proc", "/proc", "--dev", "/dev", "--size", str(16 * 1024 * 1024), "--tmpfs", "/tmp",
                     "--dir", "/app", "--ro-bind", str(path), "/app/program", "--dir", "/work", "--chdir", "/work",
                     "--clearenv", "--setenv", "PATH", "/usr/bin", "--setenv", "LC_ALL", "C",

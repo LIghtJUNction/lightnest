@@ -62,7 +62,8 @@ class FullExecutableTests(unittest.TestCase):
     def test_real_sort_and_exact_cache(self):
         raw = Path("/usr/bin/sort").read_bytes(); case = Case((), b"z\na\na\n")
         first = self.runner.run(raw, case); repeated = self.runner.run(raw, case)
-        self.assertEqual(first["returncode"], 0)
+        self.assertEqual(first["returncode"], 0,
+                         f"{first['status']}: {bytes.fromhex(first['stderr']).decode(errors='replace')}")
         self.assertEqual(bytes.fromhex(first["stdout"]), b"a\na\nz\n")
         self.assertTrue(repeated["cached"]); self.assertTrue(same_result(first, repeated))
         self.assertEqual(self.runner.native_calls, 1)
