@@ -140,11 +140,12 @@ class ExecutableRunner:
         with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr, tempfile.TemporaryFile() as seccomp:
             _filter(seccomp)
             executable = _execution_path(case.argv0)
-            alias = [] if executable == "/app/program" else ["--symlink", "program", executable]
+            # Mount at the executed name so /proc/self/exe agrees with AT_EXECFN.
+            alias = [] if executable == "/app/program" else ["--symlink", Path(executable).name, "/app/program"]
             args = ["bwrap", "--unshare-all", "--new-session", "--die-with-parent", "--cap-drop", "ALL",
                     "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
                     "--proc", "/proc", "--dev", "/dev", "--size", str(16 * 1024 * 1024), "--tmpfs", "/tmp",
-                    "--dir", "/app", "--ro-bind", str(path), "/app/program", *alias, "--dir", "/work", "--chdir", "/work",
+                    "--dir", "/app", "--ro-bind", str(path), executable, *alias, "--dir", "/work", "--chdir", "/work",
                     "--clearenv", "--setenv", "PATH", "/usr/bin", "--setenv", "LC_ALL", "C",
                     "--setenv", "LANG", "C", "--setenv", "TZ", "UTC", "--seccomp", str(seccomp.fileno()),
                     "--argv0", case.argv0, executable, *case.args]

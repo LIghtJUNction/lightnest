@@ -8,7 +8,7 @@ PromptToBinaryExecutable's repository contains a `qwen_binary_generator_lora_gen
 
 `tools/evaluate_binary.py` evaluates a complete file using the existing isolated runner, without modifying, repairing, compiling, or attaching a container to it. Its JSON report includes image and suite SHA-256, runner policy hash, ELF parse metadata, and a per-case execution result. It reports the pass fraction and exits nonzero if any case fails. A successful parse alone is not execution success. An `isolation_error` is infrastructure failure, not evidence about generated program behavior.
 
-Create `cases.json` (the byte strings are hexadecimal). Optional `argv0` supplies the program name for multicall binaries such as coreutils; it defaults to `/app/program`. The executable is still mounted at `/app/program`, and `args` contains only the following arguments:
+Create `cases.json` (the byte strings are hexadecimal). Optional `argv0` supplies the program name for multicall binaries such as coreutils; it defaults to `/app/program`. The ELF is mounted read-only at `/app/program` by default. For an encodable basename of at most 255 filesystem bytes other than empty, `.`, `..`, or `program`, it is mounted and executed directly at `/app/<basename>`, with `/app/program` pointing to the same image. This keeps the basenames reported by Linux `AT_EXECFN` and `/proc/self/exe` consistent. `args` contains only the following arguments:
 
 ```json
 {
