@@ -242,7 +242,7 @@ uv run --locked python tools/evaluate_binary.py \
   /usr/bin/cat "$TASK_DIR/cases.json"
 ```
 
-`argv0` is the program name supplied to the executable; multicall binaries such as coreutils use it to select `cat`. It is optional and defaults to `/app/program`; `args` contains only the following arguments.
+`argv0` is the program name supplied to the executable. It is optional and defaults to `/app/program`; `args` contains only the following arguments. The image remains read-only at `/app/program`; an encodable basename of at most 255 filesystem bytes other than empty, `.`, `..`, or `program` also selects an alias under `/app` so Linux `AT_EXECFN` carries the same basename, while other basenames keep the fixed path.
 
 `stdin`, `stdout` and `stderr` are hexadecimal bytes: `610a` means `a` followed by a newline. The JSON report includes the image and suite hashes, ELF metadata and each case's result. The command exits with status 0 only when every case passes. Remove the temporary directory when finished.
 

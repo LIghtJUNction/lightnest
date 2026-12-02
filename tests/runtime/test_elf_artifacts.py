@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from lightnest.runtime.artifact import BytePatch, apply_patches, digest, edit_file, inspect_elf, write_image
-from lightnest.runtime.execute import Case, ExecutableRunner, same_result
+from lightnest.runtime.execute import Case, ExecutableRunner, _execution_path, same_result
 from lightnest.training.corpus import cases_for
 
 
@@ -74,6 +74,18 @@ class CaseTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     Case.parse({"args": [], "stdin": "", "argv0": value})
         self.assertEqual(Case(argv0="x" * 4096).argv0, "x" * 4096)
+
+    def test_execution_alias_is_a_bounded_component_under_app(self):
+        for argv0 in ("cat", "/usr/bin/cat", "../../cat"):
+            with self.subTest(argv0=argv0):
+                self.assertEqual(_execution_path(argv0), "/app/cat")
+        for argv0 in ("x" * 255, "\u00e9" * 127):
+            with self.subTest(argv0=argv0):
+                self.assertEqual(_execution_path(argv0), "/app/" + argv0)
+        for argv0 in ("", ".", "..", "program", "/usr/bin/program", "/", "cat/",
+                      "x" * 256, "\u00e9" * 128, "\ud800"):
+            with self.subTest(argv0=repr(argv0)):
+                self.assertEqual(_execution_path(argv0), "/app/program")
 
     def test_corpus_keeps_the_program_name_in_each_case(self):
         cases = cases_for("sort", ())

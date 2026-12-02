@@ -43,6 +43,19 @@ class Case:
         return cls(tuple(row["args"]), bytes.fromhex(row["stdin"]), row.get("argv0", "/app/program"))
 
 
+def _execution_path(argv0):
+    """Keep the kernel executable name under /app without rewriting argv0."""
+    name = argv0.rsplit("/", 1)[-1]
+    if name in ("", ".", "..", "program"):
+        return "/app/program"
+    try:
+        if len(os.fsencode(name)) > 255:
+            return "/app/program"
+    except UnicodeEncodeError:
+        return "/app/program"
+    return "/app/" + name
+
+
 def _filter(file):
     library = ctypes.CDLL(ctypes.util.find_library("seccomp"), use_errno=True)
     library.seccomp_init.argtypes = [ctypes.c_uint32]; library.seccomp_init.restype = ctypes.c_void_p
@@ -126,13 +139,15 @@ class ExecutableRunner:
         started = time.perf_counter()
         with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr, tempfile.TemporaryFile() as seccomp:
             _filter(seccomp)
+            executable = _execution_path(case.argv0)
+            alias = [] if executable == "/app/program" else ["--symlink", "program", executable]
             args = ["bwrap", "--unshare-all", "--new-session", "--die-with-parent", "--cap-drop", "ALL",
                     "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
                     "--proc", "/proc", "--dev", "/dev", "--size", str(16 * 1024 * 1024), "--tmpfs", "/tmp",
-                    "--dir", "/app", "--ro-bind", str(path), "/app/program", "--dir", "/work", "--chdir", "/work",
+                    "--dir", "/app", "--ro-bind", str(path), "/app/program", *alias, "--dir", "/work", "--chdir", "/work",
                     "--clearenv", "--setenv", "PATH", "/usr/bin", "--setenv", "LC_ALL", "C",
                     "--setenv", "LANG", "C", "--setenv", "TZ", "UTC", "--seccomp", str(seccomp.fileno()),
-                    "--argv0", case.argv0, "/app/program", *case.args]
+                    "--argv0", case.argv0, executable, *case.args]
             status = "ok"
             try:
                 process = subprocess.run(args, input=case.stdin, stdout=stdout, stderr=stderr,
