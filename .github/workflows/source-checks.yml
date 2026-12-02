@@ -8,8 +8,26 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: lightnest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/WeightLang/WeightLang/target
+      WGT_COMPILER: ${{ github.workspace }}/WeightLang/WeightLang/target/debug/wgt
+      WGTIME_TEST_DAEMON: ${{ github.workspace }}/WeightLang/WeightLang/target/debug/wgtime
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: lightnest
+          persist-credentials: false
+      - name: Check out the verified WeightLang source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: WeightLang/WeightLang
+          # Source recorded in docs/benchmarks/weightlang-efficiency-2026-11-20.json.
+          ref: 072582a03a123b7d95c815d563689383033019d4
+          path: WeightLang/WeightLang
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v7
         with:
           version: '0.13.4'
@@ -18,6 +36,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gcc clang lld llvm bubblewrap libseccomp2
           command -v gcc clang ld.lld llvm-mc bwrap
+      - name: Build the matching compiler and native test daemon
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 build --locked --manifest-path ../WeightLang/WeightLang/Cargo.toml \
+            -p weightlang-wgt -p wgtime-service --bins
+          test -x "$WGT_COMPILER"
+          test -x "$WGTIME_TEST_DAEMON"
       - name: Sync locked environment
         run: uv sync --locked
       - name: Run shared source checks
