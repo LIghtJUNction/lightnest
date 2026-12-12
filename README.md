@@ -3,6 +3,10 @@
 模型架构使用 WeightLang `wgt 0.5`，接入本地 0.5.4 的 `target torch` 动态模型扩展。
 [安装、训练／推理、检查点迁移及验证边界](docs/weightlang.md)。
   <h1>LightNest</h1>
+
+<!-- readmeter:views -->
+![README](https://github.com/LIghtJUNction/gh-readmeter/releases/download/portfolio-readmeters/repo-1425968538.gif)![README views (estimated)](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2FLIghtJUNction%2Fgh-readmeter%2Freleases%2Fassets%2F872082236&query=%24.download_count&label=README%20%E6%9F%A5%E7%9C%8B%E6%AC%A1%E6%95%B0%EF%BC%88%E4%BC%B0%E7%AE%97%EF%BC%89&style=flat-square&labelColor=24292f&color=087f70)
+<!-- /readmeter:views -->
   <p><strong>Research on learning to inspect, edit, and generate complete executable files.</strong></p>
   <p>RGB recurrent architecture · full ELF images · isolated execution · evidence-first evaluation</p>
 
