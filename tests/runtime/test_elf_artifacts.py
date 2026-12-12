@@ -19,14 +19,16 @@ class ArtifactTests(unittest.TestCase):
     def test_inspect_without_model_compiler(self):
         with tempfile.TemporaryDirectory() as temp:
             image = Path(temp) / "sample file"
-            image.write_bytes(self.raw)
+            # Give this fixture a distinct size and digest from /usr/bin/true.
+            sample = self.raw + b"lightnest inspect fixture"
+            image.write_bytes(sample)
             result = subprocess.run(
                 [sys.executable, "-m", "lightnest", "inspect", image.name],
                 cwd=temp, env={**os.environ, "WGT_COMPILER": str(Path(temp) / "missing-wgt")},
                 capture_output=True, text=True,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(json.loads(result.stdout), inspect_elf(self.raw))
+            self.assertEqual(json.loads(result.stdout), inspect_elf(sample))
 
     def test_real_executable_layout(self):
         info = inspect_elf(self.raw)
