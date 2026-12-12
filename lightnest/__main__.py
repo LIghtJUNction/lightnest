@@ -2,14 +2,9 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import json
 from pathlib import Path
 import sys
-
-from .runtime.artifact import digest, inspect_elf, write_image
-from .training.corpus import external
-from .runtime.execute import Case, ExecutableRunner
 
 
 def main():
@@ -57,9 +52,6 @@ def main():
     p.add_argument("--kind", choices=("policy", "generation"), required=True); p.add_argument("--mode", choices=("routed", "compressed", "dense"), default="routed")
     p.add_argument("--fixed-depth", type=int)
     args = parser.parse_args()
-    if args.action not in ("inspect", "targets", "decode", "assemble"):
-        import torch
-        torch.set_num_threads(1)
 
     if args.action in ("create", "explain", "edit"):
         from .runtime import natural
@@ -76,7 +68,12 @@ def main():
             print(f"已写入：{result['artifact']['path']}")
             print("已检查 ELF 结构；程序行为尚未验证。")
         return
-    elif args.action == "targets":
+
+    if args.action not in ("inspect", "targets", "decode", "assemble"):
+        import torch
+        torch.set_num_threads(1)
+
+    if args.action == "targets":
         from .runtime.isa import llvm_targets
         result = llvm_targets()
     elif args.action == "decode":
@@ -86,7 +83,9 @@ def main():
     elif args.action == "assemble":
         from .runtime.isa import assemble
         result = {"hex": assemble(args.architecture, sys.stdin.read()).hex()}
-    elif args.action == "inspect": result = inspect_elf(args.image.read_bytes())
+    elif args.action == "inspect":
+        from .runtime.artifact import inspect_elf
+        result = inspect_elf(args.image.read_bytes())
     elif args.action == "act":
         from .self_hosting.unified import RGBArtifactAgent
         request = json.loads(args.request.read_text())
@@ -99,11 +98,13 @@ def main():
             result = agent.generate(spec, output=args.output)
         elif request["mode"] == "repair":
             from .rl.iterate import Example
+            from .runtime.execute import Case
             if not args.image: raise ValueError("repair mode requires --image")
             examples = [Example(Case.parse(v["input"]), v["expected"]) for v in spec["examples"]]
             result = agent.repair(args.image.read_bytes(), spec["command"], examples, output=args.output)
         elif request["mode"] in {"understand", "copy_paste"}:
             from .architecture.any2any import ArtifactRequest
+            from .runtime.artifact import digest
             if not args.image or not args.any2any:
                 raise ValueError("Any2Any modes require --image and --any2any")
             raw=args.image.read_bytes(); artifact_request=ArtifactRequest(spec["kind"], spec["operation"], spec.get("specification", ""))
@@ -114,6 +115,7 @@ def main():
         from .self_hosting.unified import RGBArtifactAgent
         result = RGBArtifactAgent(workdir="/tmp/lightnest-self-check").inspect_project(args.root, args.structure_checkpoint, args.any2any_checkpoint)
     elif args.action == "ask":
+        import asyncio
         from .self_hosting.semantic_loop import SemanticLoop
         result = asyncio.run(SemanticLoop().ask(args.root, args.path, args.question))
     elif args.action == "prepare":
@@ -144,6 +146,9 @@ def main():
         from .training.evaluation import evaluate_policy, evaluate_generation
         result = evaluate_generation(args.out, args.name) if args.kind == "generation" else evaluate_policy(args.out, args.name, mode=args.mode, fixed_depth=args.fixed_depth)
     else:
+        from .runtime.artifact import inspect_elf, write_image
+        from .runtime.execute import Case, ExecutableRunner
+        from .training.corpus import external
         from .training.training import load_generator, load_policy
         workdir = external(args.workdir); workdir.mkdir(parents=True, exist_ok=False)
         output = external(args.output); runner = ExecutableRunner(workdir / "execution", cache=False)
