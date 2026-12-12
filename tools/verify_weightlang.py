@@ -65,8 +65,9 @@ def check_case(name, old, new, call, kwargs, output):
     loss_b = sum(t.float().square().mean() for t in tensors(after).values() if t.requires_grad)
     loss_a.backward(); loss_b.backward()
     grads = 0; grad_error = 0.
+    new_parameters = dict(new.named_parameters())
     for key, parameter in old.named_parameters():
-        other = dict(new.named_parameters())[key]
+        other = new_parameters[key]
         assert (parameter.grad is None) == (other.grad is None), key
         if parameter.grad is not None:
             diff, _ = compare(parameter.grad, other.grad)
@@ -103,12 +104,10 @@ def main():
                 assert hashlib.sha256(source.encode()).hexdigest()==baseline['sha256'][relative]
             (architecture/path.name).write_text(source.replace('lightnest.architecture','_lightnest_baseline.architecture'))
         sys.path.insert(0,tmp)
-        def pair(stem,name,kwargs):
+        def case(label,stem,name,kwargs,call):
             a=getattr(importlib.import_module('_lightnest_baseline.architecture.'+stem),name)(**kwargs)
             b=getattr(importlib.import_module('lightnest.architecture.'+stem),name)(**kwargs)
-            return a,b
-        def case(label,stem,name,kwargs,call):
-            a,b=pair(stem,name,kwargs); reports.append(check_case(label,a,b,call,kwargs,args.output))
+            reports.append(check_case(label,a,b,call,kwargs,args.output))
         from lightnest.architecture.generate import condition_tensor
         previous=torch.tensor([[256,1,2,3],[256,7,8,9]])
         condition=condition_tensor([{'exit':7},{'stdout':'0102030405060708'}])
@@ -128,7 +127,7 @@ def main():
         from lightnest.architecture.any2any import ArtifactRequest
         requests=[ArtifactRequest('text','understand'),ArtifactRequest('raw','edit','x')]
         def any_forward(m):
-            encoded,valid,kinds=m.encode_batch([b'abcdef',b'xy'],requests)
+            encoded,valid,_=m.encode_batch([b'abcdef',b'xy'],requests)
             encoded,notes=m.contextualize(encoded)
             abstract,guidance=m.think(encoded,depth=4)
             return {'abstract':abstract,'heads':m.heads(encoded,guidance),'notes':notes,'valid':valid}

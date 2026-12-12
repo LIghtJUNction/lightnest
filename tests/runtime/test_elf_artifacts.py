@@ -1,4 +1,8 @@
+import json
+import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -11,6 +15,18 @@ from lightnest.training.corpus import PROGRAMS, cases_for, reference_program
 class ArtifactTests(unittest.TestCase):
     def setUp(self):
         self.raw = Path("/usr/bin/true").read_bytes()
+
+    def test_inspect_without_model_compiler(self):
+        with tempfile.TemporaryDirectory() as temp:
+            image = Path(temp) / "sample file"
+            image.write_bytes(self.raw)
+            result = subprocess.run(
+                [sys.executable, "-m", "lightnest", "inspect", image.name],
+                cwd=temp, env={**os.environ, "WGT_COMPILER": str(Path(temp) / "missing-wgt")},
+                capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout), inspect_elf(self.raw))
 
     def test_real_executable_layout(self):
         info = inspect_elf(self.raw)

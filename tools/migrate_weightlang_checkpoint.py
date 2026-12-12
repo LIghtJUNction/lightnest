@@ -9,7 +9,7 @@ import torch
 
 from lightnest.architecture.any2any import ArtifactCore
 from lightnest.architecture.weightlang_io import (
-    checkpoint_digest, load_model, load_payload, model_kwargs, save_model,
+    checkpoint_digest, load_model, load_payload, save_model,
 )
 from lightnest.training.training import load_generator, load_policy
 
@@ -29,9 +29,7 @@ def main():
         manifest = json.loads((args.source / "manifest.json").read_text())
         source = model.state_dict()
         training = manifest.get("training")
-        if type(model).__name__ in {"RGBPolicy", "ELFGenerator", "HNetELFGenerator", "ArtifactCore"}:
-            kwargs = model_kwargs(model)
-        else:
+        if type(model).__name__ not in {"RGBPolicy", "ELFGenerator", "HNetELFGenerator", "ArtifactCore"}:
             # The remaining project models have JSON scalar constructor fields.
             kwargs = manifest["kwargs"]
     elif args.source.is_file():
@@ -72,8 +70,9 @@ def main():
         origin="imported", training=training,
     )
     restored, _ = load_model(artifact.path)
+    restored_state = restored.state_dict()
     for name, value in source.items():
-        torch.testing.assert_close(value, restored.state_dict()[name], atol=0, rtol=0)
+        torch.testing.assert_close(value, restored_state[name], atol=0, rtol=0)
     print(json.dumps({
         "path": str(artifact.path), "mapped_tensors": len(source),
         "weights_sha256": artifact.manifest["weights"]["sha256"],

@@ -203,17 +203,16 @@ Use Linux x86-64, Python 3.13 and [uv](https://docs.astral.sh/uv/). Dependencies
 
 The process-creation filter also denies new threads. Sorting references require GNU sort with `--parallel=1`; both the corpus and execution tests prefer `gnusort` on `PATH`, falling back to `sort`, which must provide GNU's single-process mode. Ubuntu 26.04 supplies `gnusort` in the co-installable [`gnu-coreutils` package](https://packages.ubuntu.com/resolute-updates/amd64/gnu-coreutils/filelist). The selected ELF runs through the same isolated executor, and incompatible reference programs fail the checks.
 
-```bash
-uv sync --locked
-uv run --locked python -m lightnest --help
-uv run --locked python tools/check.py
-```
+Before syncing, place the [WeightLang checkout used by CI](https://github.com/WeightLang/WeightLang/tree/072582a03a123b7d95c815d563689383033019d4) at `../WeightLang/WeightLang`. The lockfile uses its editable Python SDK. For WGT model commands, [build the matching compiler](.github/workflows/source-checks.yml) and set `WGT_COMPILER` to its path. For the full checks (`uv run --locked python tools/check.py`), also set `WGTIME_TEST_DAEMON` to the matching `wgtime` binary.
 
 ### Inspect and decode
 
+Help and static inspection work without the native `wgt` compiler or trained weights. The launcher resolves file arguments relative to your current directory. `inspect` reads ELF metadata without executing the file.
+
 ```bash
-# Print ELF metadata for an installed program.
-uv run --locked python -m lightnest inspect /usr/bin/sort
+uv sync --locked
+./lightnest.sh --help
+./lightnest.sh inspect /usr/bin/sort
 
 # List supported LLVM targets and decode an x86-64 byte sequence.
 uv run --locked python -m lightnest targets

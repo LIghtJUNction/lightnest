@@ -7,12 +7,9 @@ import json
 from pathlib import Path
 import sys
 
-import torch
-
 from .runtime.artifact import digest, inspect_elf, write_image
 from .training.corpus import external
 from .runtime.execute import Case, ExecutableRunner
-from .rl.iterate import Example, RGBEditor
 
 
 def main():
@@ -59,7 +56,11 @@ def main():
     p = commands.add_parser("evaluate"); p.add_argument("--out", required=True); p.add_argument("--name", required=True)
     p.add_argument("--kind", choices=("policy", "generation"), required=True); p.add_argument("--mode", choices=("routed", "compressed", "dense"), default="routed")
     p.add_argument("--fixed-depth", type=int)
-    args = parser.parse_args(); torch.set_num_threads(1)
+    args = parser.parse_args()
+    if args.action not in ("inspect", "targets", "decode", "assemble"):
+        import torch
+        torch.set_num_threads(1)
+
     if args.action in ("create", "explain", "edit"):
         from .runtime import natural
         try:
@@ -97,6 +98,7 @@ def main():
         if request["mode"] == "generate":
             result = agent.generate(spec, output=args.output)
         elif request["mode"] == "repair":
+            from .rl.iterate import Example
             if not args.image: raise ValueError("repair mode requires --image")
             examples = [Example(Case.parse(v["input"]), v["expected"]) for v in spec["examples"]]
             result = agent.repair(args.image.read_bytes(), spec["command"], examples, output=args.output)
@@ -156,6 +158,7 @@ def main():
             result["execution"] = actual
         else:
             if set(request) != {"command", "examples"}: raise ValueError("repair request requires command and visible examples only")
+            from .rl.iterate import Example, RGBEditor
             examples = []
             for value in request["examples"]:
                 if set(value) != {"input", "expected"}: raise ValueError("example requires input and expected observable output")
