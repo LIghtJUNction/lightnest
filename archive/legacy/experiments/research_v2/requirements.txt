@@ -1,2 +1,3 @@
-# Compatibility for older tooling; use uv sync --locked from the repository root.
--r ../../requirements.txt
+# Historical-tool compatibility only; use the root export directly, without a chained legacy include.
+# Run uv sync --locked at the repository root.
+-r ../../../../requirements.txt

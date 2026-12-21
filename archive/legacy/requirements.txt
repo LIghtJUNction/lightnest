@@ -1,2 +1,3 @@
-# Compatibility for archived tools; dependencies are owned by the root uv project.
+# Historical-tool compatibility only; the root uv.lock and exported requirements.txt own all versions.
+# Run uv sync --locked at the repository root with the matching WeightLang checkout.
 -r ../../requirements.txt
