@@ -29,7 +29,8 @@ uv run --locked python tools/check.py --lean
 `requirements.txt` 仅供旧工具兼容，由锁文件导出，不手工维护。依赖变更后同步更新：
 
 ```bash
-uv export --locked --no-hashes --no-emit-project --emit-index-url --output-file requirements.txt
+UV_DEFAULT_INDEX=https://pypi.org/simple UV_INDEX=https://download.pytorch.org/whl/cpu \
+  uv --no-config export --locked --no-hashes --no-emit-project --emit-index-url --output-file requirements.txt
 ```
 
 ## 目录与修改范围
